@@ -1,0 +1,49 @@
+# `chat-search` is the MCP-visible server name; `librechat-search-mcp` is the
+# Compose service name; `search-mcp` is the stable container name used by this
+# example when it is joined to a parent LibreChat Compose project.
+# The existing `meilisearch` service must be on the same default Compose network.
+# There is deliberately no `ports:` entry: only LibreChat can reach port 8000.
+services:
+  librechat-search-mcp:
+    container_name: search-mcp
+    build:
+      context: ./librechat-search-mcp
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    expose:
+      - "8000"
+    environment:
+      # Use the Compose service name, not LibreChat's host-facing MEILI_HOST.
+      MEILI_HOST: http://meilisearch:${MEILI_HOST_PORT:-7700}
+      # Key contract: search + stats.get + metrics.get + indexes.get +
+      # settings.get + version, scoped to the configured indexes; no writes.
+      MEILI_MCP_KEY: ${MEILI_MCP_KEY:?Set a restricted read-only Meilisearch key}
+      MEILI_MCP_MESSAGES_INDEX: ${MEILI_MCP_MESSAGES_INDEX:-messages}
+      MEILI_MCP_CONVOS_INDEX: ${MEILI_MCP_CONVOS_INDEX:-convos}
+      MEILI_MCP_DEFAULT_LIMIT: ${MEILI_MCP_DEFAULT_LIMIT:-3}
+      MEILI_MCP_MAX_LIMIT: ${MEILI_MCP_MAX_LIMIT:-50}
+      MEILI_MCP_ADMINS: ${MEILI_MCP_ADMINS:?Set a restricted admin user list}
+      MEILI_MCP_ADMIN_SCOPE_ALL_USERS: ${MEILI_MCP_ADMIN_SCOPE_ALL_USERS:-false}
+      MEILI_MCP_PORT: ${MEILI_MCP_PORT:-8000}
+      # Transport and bind settings are fixed by the image contract:
+      MEILI_MCP_TRANSPORT: http
+      MEILI_MCP_HOST: 0.0.0.0
+      MEILI_MCP_LOG_DIR: /var/log/librechat-search-mcp
+    volumes:
+      - ${MEILI_MCP_LOG_HOST_DIR:-./librechat-search-mcp/logs}:/var/log/librechat-search-mcp
+    networks:
+      - default
+    depends_on:
+      meilisearch:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://127.0.0.1:8000/health"]
+      # Explicitly overrides the image default so the merged LibreChat
+      # deployment uses the same intended five-minute cadence.
+      interval: 300s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+networks:
+  default: {}

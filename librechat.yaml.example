@@ -1,0 +1,43 @@
+# Permit this private Docker service while retaining LibreChat's default SSRF
+# protections for other private destinations. Merge with the existing file.
+mcpSettings:
+  allowedAddresses:
+    - 'librechat-search-mcp:8000'
+  # Older LibreChat releases use this spelling. Keep any other intended MCP
+  # origins in the whitelist when it is non-empty.
+  allowedDomains:
+    - 'http://librechat-search-mcp:8000'
+
+mcpServers:
+  # chat-search is the agent- and user-visible tool name for ease of use
+  chat-search:
+    type: streamable-http
+    url: http://librechat-search-mcp:8000/mcp
+    headers:
+      # LibreChat replaces these on every request. Do not replace them with
+      # literal IDs or pass identity as tool arguments.
+      User-Id: '{{LIBRECHAT_USER_ID}}'
+      X-Conversation-Id: '{{LIBRECHAT_BODY_CONVERSATIONID}}'
+      X-Parent-Message-Id: '{{LIBRECHAT_BODY_PARENTMESSAGEID}}'
+      X-Message-Id: '{{LIBRECHAT_BODY_MESSAGEID}}'
+    timeout: 60000
+
+
+## RECOMMENDED ##
+# Disable the automated memory agent, but leave memory retrieval functionality and personalization enabled per your deployment need
+# NOTE: as of LibreChat v0.8.8-rc1, disabling the automated memory agent also disables any tooling for an agent to "remember X" on demand
+memory:
+  # (optional) Don't disable memory functionality altogether; let users curate personalization info
+  disabled: false
+  # (optional) Restrict memory keys to specific values to limit memory storage and improve consistency
+  validKeys: ["preferences", "work_info", "personal_info", "skills", "interests", "context"]
+  # (optional) Maximum token limit for memory storage (not yet implemented for token counting)
+  tokenLimit: 5000
+  # (optional) Enable personalization features (defaults to true if memory is configured)
+  # When false, users will not see the Personalization tab in settings
+  personalize: true
+
+  # Memory agent configuration
+  agent:
+    # Disable the automated agent:
+    enabled: false
